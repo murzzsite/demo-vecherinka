@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Спаси вечеринку</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Onest:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff7ee;--ink:#25163a;--coral:#ff5a45;--sun:#ffc531;--violet:#7a4bff;--card:#fff}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Onest,system-ui,sans-serif;min-height:100dvh;display:flex;justify-content:center;overflow-x:hidden}
+main{width:min(460px,100%);padding:12px 16px 24px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+#time{font:800 18px Unbounded,sans-serif}
+.meter{flex:1;height:10px;margin-left:14px;background:#f0e2d5;border-radius:9px;overflow:hidden}
+.meter i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--violet),var(--coral),var(--sun));transform-origin:left;transition:transform .8s cubic-bezier(.3,1.5,.4,1)}
+#hall{position:relative;aspect-ratio:1/.82;border-radius:28px;background:radial-gradient(circle at 50% 40%,#fff 0,#ffe9d3 100%);overflow:hidden;transition:background .6s;touch-action:manipulation}
+#hall canvas{width:100%;height:100%;display:block}
+#say{position:absolute;left:12px;right:12px;bottom:10px;background:var(--ink);color:#fff;border-radius:16px;padding:9px 13px;font-size:14px;opacity:0;transform:translateY(12px);transition:.35s}
+#say.on{opacity:1;transform:none}
+h1{font:800 22px/1.2 Unbounded,sans-serif;text-wrap:balance}
+p.sub{opacity:.75}
+#acts{display:flex;flex-direction:column;gap:9px}
+button{font:600 16px Onest,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:13px 15px;text-align:left;box-shadow:0 4px 0 var(--ink);cursor:pointer;transition:transform .12s,box-shadow .12s}
+button:active{transform:translateY(4px);box-shadow:0 0 0 var(--ink)}
+button.go{background:var(--coral);color:#fff;text-align:center;font-size:18px}
+input[type=range]{width:100%;height:44px;accent-color:var(--coral)}
+.range{display:flex;justify-content:space-between;font-size:13px;opacity:.7}
+#result{width:100%;border-radius:22px;border:2px solid var(--ink);animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.7) rotate(-6deg);opacity:0}}
+small{opacity:.55;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<header><span id="time">19:40</span><div class="meter" aria-label="Настроение зала"><i id="mood"></i></div></header>
+<div id="hall"><canvas id="c" aria-label="Зал с гостями. Нажмите на гостя"></canvas><div id="say" aria-live="polite"></div></div>
+<h1 id="title"></h1>
+<p class="sub" id="sub"></p>
+<div id="acts"></div>
+<small>Демонстрационный пример</small>
+</main>
+<script>
+const $=s=>document.querySelector(s),cv=$('#c'),x=cv.getContext('2d');
+let W,H,mood=.22,mode='sleep',score={warm:0,drive:0,show:0},confetti=[],lights=0,t0=performance.now();
+const colors=['#ff5a45','#ffc531','#7a4bff','#17b890','#ff7ac0','#3aa0ff'];
+const tables=[[.24,.28],[.76,.28],[.5,.58]];
+const guests=tables.flatMap(([tx,ty],t)=>Array.from({length:6},(_,i)=>({tx,ty,a:i/6*Math.PI*2+.3,c:colors[(i+t*2)%6],p:Math.random()*6,jump:0})));
+function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);
+function circle(a,b,r,f){x.beginPath();x.arc(a,b,r,0,7);x.fillStyle=f;x.fill()}
+function pos(g,t){
+  const R=W*.13,dance={drive:1,show:.6,warm:.15,sleep:0,idle:.2}[mode];
+  let gx=g.tx*W+Math.cos(g.a)*R,gy=g.ty*H+Math.sin(g.a)*R;
+  if(mode==='warm'){gx=g.tx*W+Math.cos(g.a+t*.35)*R;gy=g.ty*H+Math.sin(g.a+t*.35)*R}
+  if(mode==='show'){gx+=(W/2-gx)*.12;gy+=(H*.4-gy)*.12}
+  gy-=Math.abs(Math.sin(t*6+g.p))*14*dance+g.jump;
+  gx+=Math.sin(t*3+g.p)*6*dance;
+  return [gx,gy];
+}
+function draw(now){
+  const t=(now-t0)/1000;x.clearRect(0,0,W,H);
+  if(lights>0)for(let i=0;i<4;i++){x.globalAlpha=.16*lights;x.beginPath();x.moveTo(W*(i+.5)/4,0);const e=W/2+Math.sin(t*1.7+i*2)*W*.45;x.lineTo(e-46,H);x.lineTo(e+46,H);x.fillStyle=colors[i];x.fill();x.globalAlpha=1}
+  tables.forEach(([a,b])=>{circle(a*W,b*H+5,W*.085,'rgba(37,22,58,.1)');circle(a*W,b*H,W*.085,'#fff')});
+  guests.forEach(g=>{
+    g.jump*=.9;const [gx,gy]=pos(g,t),r=W*.037,bored=mode==='sleep';
+    circle(gx,gy+r*.9,r*.8,'rgba(37,22,58,.12)');
+    circle(gx,gy,r,bored?'#cfc3bd':g.c);
+    x.strokeStyle=x.fillStyle='#25163a';x.lineWidth=1.6;x.lineCap='round';
+    [-1,1].forEach(s=>{if(bored){x.beginPath();x.moveTo(gx+s*r*.45-2.5,gy-r*.15);x.lineTo(gx+s*r*.45+2.5,gy-r*.15);x.stroke()}else circle(gx+s*r*.38,gy-r*.2,1.9,'#25163a')});
+    x.beginPath();
+    if(bored){x.moveTo(gx-3,gy+r*.4);x.lineTo(gx+3,gy+r*.4)}else x.arc(gx,gy+r*.12,r*.42,.2,Math.PI-.2);
+    x.stroke();
+  });
+  if(mode==='sleep'){x.font='600 15px Onest';x.fillStyle='#8a7a99';[0,7,14].forEach((i,k)=>{const f=(t*.5+k*.33)%1;x.globalAlpha=1-f;x.fillText('z',guests[i].tx*W+W*.13+f*10,guests[i].ty*H-f*34)});x.globalAlpha=1}
+  confetti.forEach(c=>{c.x+=c.vx;c.y+=c.vy;c.vy+=.12;c.r+=.2;x.save();x.translate(c.x,c.y);x.rotate(c.r);x.fillStyle=c.c;x.fillRect(-4,-2,8,4);x.restore()});
+  confetti=confetti.filter(c=>c.y<H+20);
+  requestAnimationFrame(draw);
+}
+function boom(n=90){for(let i=0;i<n;i++)confetti.push({x:W/2,y:H*.55,vx:(Math.random()-.5)*9,vy:-Math.random()*8-1,r:Math.random()*6,c:colors[i%6]})}
+let sayT;
+function say(s){const e=$('#say');e.textContent=s;e.classList.add('on');clearTimeout(sayT);sayT=setTimeout(()=>e.classList.remove('on'),3200)}
+const quips=['«А торт скоро?»','«Я тут только ради оливье»','«Включите хоть что-нибудь»','«Мы точно на свадьбе?»'];
+const happy=['«Это лучший вечер!»','«Кто это придумал?!»','«Я остаюсь до утра»','«Снимай, снимай!»'];
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),t=(performance.now()-t0)/1000;const g=guests.find(g=>{const [a,b]=pos(g,t);return Math.hypot(a-(e.clientX-r.left),b-(e.clientY-r.top))<24});if(g){g.jump=34;const l=mode==='sleep'?quips:happy;say(l[Math.floor(Math.random()*l.length)]);navigator.vibrate?.(15)}});
+function setMood(v){mood=Math.min(1,v);$('#mood').style.transform=`scaleX(${mood})`}
+function screen(time,title,sub,items){
+  $('#time').textContent=time;$('#title').textContent=title;$('#sub').textContent=sub;
+  const a=$('#acts');a.innerHTML='';
+  items.forEach(([label,fn,cls])=>{const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;b.onclick=fn;a.append(b)});
+}
+function pick(k,line,next,gain=.22){score[k]++;mode=k;setMood(mood+gain);lights=k==='warm'?0:1;boom(k==='warm'?30:80);say(line);navigator.vibrate?.(25);screen($('#time').textContent,'Зал ожил',line,[['Дальше',next,'go']])}
+function start(){
+  score={warm:0,drive:0,show:0};mode='sleep';lights=0;setMood(.22);
+  screen('19:40','Гости заскучали. Спасёте вечер?','Три хода, меньше минуты. Нажмите на гостя: он скажет, что думает.',[['Спасаю',s1,'go']]);
+}
+function s1(){mode='sleep';screen('19:40','Тишина, все в телефонах. Ваш ход','Неправильных ответов нет.',[
+  ['Истории о молодожёнах от каждого стола',()=>pick('warm','Бабушка рассказала такое, что все забыли про телефоны.',s2)],
+  ['Любимый трек из школы на полную',()=>pick('drive','Припев орут все три стола.',s2)],
+  ['Внезапный номер: официанты запели',()=>pick('show','Двадцать телефонов снимают одно и то же.',s2)]])}
+function s2(){screen('20:30','Дядя Витя забирает микрофон','Тост на 20 минут уже начался.',[
+  ['Обнять и сделать тост общим',()=>pick('warm','Дядя Витя счастлив, зал тоже.',s3)],
+  ['Включить музыку и увести танцевать',()=>pick('drive','Дядя Витя танцует. Микрофон спасён.',s3)],
+  ['Объявить его участником шоу',()=>pick('show','Теперь это номер вечера.',s3)]])}
+function s3(){
+  $('#time').textContent='22:00';$('#title').textContent='Финал. Крутите громкость';$('#sub').textContent='Тяните ползунок и смотрите на зал.';
+  $('#acts').innerHTML='<input type="range" min="0" max="100" value="50" id="vol" aria-label="Громкость финала"><div class="range"><span>свечи и объятия</span><span>салют и танцы</span></div><button class="go" id="ok">Вот так!</button>';
+  let k='show';
+  $('#vol').oninput=e=>{const v=+e.target.value;k=v<34?'warm':v>66?'drive':'show';mode=k;lights=v/100;setMood(.66+v/320);if(v>70&&Math.random()<.25)boom(8)};
+  $('#ok').onclick=()=>{score[k]++;mode=k;setMood(1);boom(160);finish()};
+}
+const kinds={
+  warm:['Душевный вечер','Вам важнее всего люди за столом','Живые истории, тёплые тосты, без неловких конкурсов','#17b890'],
+  drive:['Вечеринка до утра','Вы за танцы и энергию без пауз','Диджей, общие хиты, минимум сидения за столом','#ff5a45'],
+  show:['Праздник-шоу','Вам нужен вечер, который пересказывают','Сюрпризы, номера и гости в главных ролях','#7a4bff']};
+async function finish(){
+  const key=Object.keys(score).sort((a,b)=>score[b]-score[a])[0],[name,line,tip,col]=kinds[key];
+  await document.fonts.ready;
+  const k=document.createElement('canvas');k.width=900;k.height=900;const c=k.getContext('2d');
+  c.fillStyle=col;c.fillRect(0,0,900,900);
+  for(let i=0;i<70;i++){c.save();c.translate(Math.random()*900,Math.random()*900);c.rotate(Math.random()*6);c.fillStyle=['#fff7ee','#ffc531','#25163a'][i%3];c.fillRect(-14,-6,28,12);c.restore()}
+  c.fillStyle='#fff7ee';c.beginPath();c.roundRect(60,120,780,660,44);c.fill();
+  c.fillStyle='#25163a';c.textAlign='center';
+  const wrap=(s,y,font,lh)=>{c.font=font;let l='';for(const w of s.split(' ')){if(c.measureText(l+w).width>680&&l){c.fillText(l.trim(),450,y);y+=lh;l=''}l+=w+' '}c.fillText(l.trim(),450,y);return y+lh};
+  c.font='400 34px Onest';c.fillText('Мой праздник это',450,225);
+  let y=wrap(name,325,'800 66px Unbounded',82);
+  y=wrap(line,y+25,'600 38px Onest',50);
+  wrap(tip,y+35,'400 32px Onest',46);
+  c.font='600 28px Onest';c.fillText('Спаси вечеринку',450,735);
+  const url=k.toDataURL('image/png');
+  $('#title').textContent='Вечер спасён';$('#sub').textContent='Ваша карточка. Перешлите тому, с кем планируете праздник.';
+  $('#acts').innerHTML=`<img id="result" src="${url}" alt="${name}. ${line}"><button class="go" id="share">Переслать карточку</button><button id="again">Сыграть иначе</button>`;
+  $('#share').onclick=()=>k.toBlob(async b=>{const f=new File([b],'moy-prazdnik.png',{type:'image/png'});try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=url;a.download=f.name;a.click()}}catch(e){}});
+  $('#again').onclick=start;
+}
+size();start();requestAnimationFrame(draw);
+</script>
+</body>
+</html>
