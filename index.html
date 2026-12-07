@@ -130,6 +130,7 @@ async function finish(){
   wrap(tip,y+35,'400 32px Onest',46);
   c.font='600 28px Onest';c.fillText('Спаси вечеринку',450,735);
   const url=k.toDataURL('image/png');
+  if(parent!==window)parent.postMessage({style:name,card:url},location.origin);
   $('#title').textContent='Вечер спасён';$('#sub').textContent='Ваша карточка. Перешлите тому, с кем планируете праздник.';
   $('#acts').innerHTML=`<img id="result" src="${url}" alt="${name}. ${line}"><button class="go" id="share">Переслать карточку</button><button id="again">Сыграть иначе</button>`;
   $('#share').onclick=()=>k.toBlob(async b=>{const f=new File([b],'moy-prazdnik.png',{type:'image/png'});try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=url;a.download=f.name;a.click()}}catch(e){}});
