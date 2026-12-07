@@ -7,6 +7,7 @@
 <title>Спаси вечеринку</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Onest:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#fff7ee;--ink:#25163a;--coral:#ff5a45;--sun:#ffc531;--violet:#7a4bff;--card:#fff}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -135,7 +136,10 @@ async function finish(){
   $('#acts').innerHTML=`<img id="result" src="${url}" alt="${name}. ${line}"><button class="go" id="share">Переслать карточку</button><button id="again">Сыграть иначе</button>`;
   $('#share').onclick=()=>k.toBlob(async b=>{const f=new File([b],'moy-prazdnik.png',{type:'image/png'});try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=url;a.download=f.name;a.click()}}catch(e){}});
   $('#again').onclick=start;
+  const tg=window.Telegram?.WebApp,q=new URLSearchParams(location.search);
+  if(tg&&q.has('tg')){const s=$('#share');s.textContent='Забрать карточку в чат';s.onclick=()=>tg.sendData(key+':'+(q.get('vs')||''))}
 }
+window.Telegram?.WebApp?.ready();window.Telegram?.WebApp?.expand();
 size();start();requestAnimationFrame(draw);
 </script>
 </body>
